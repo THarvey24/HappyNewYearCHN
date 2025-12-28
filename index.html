@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>2026新年快乐</title>
+<style>
+    html, body {
+        margin: 0;
+        padding: 0;
+        background: black;
+        overflow: hidden;
+        font-family: "Microsoft YaHei", sans-serif;
+    }
+    canvas {
+        display: block;
+    }
+    /*点火按钮*/
+    #startBtn {
+        display: none;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        padding: 15px 40px;
+        font-size: 24px;
+        font-weight: bold;
+        color: #FFD700;
+        background: #D60000;
+        border: 2px solid #FFD700;
+        border-radius: 50px;
+        cursor: pointer;
+        box-shadow: 0 0 20px rgba(255, 0, 0, 0.6);
+        z-index: 100;
+    }
+    #startBtn:active {
+        transform: translate(-50%, -50%) scale(0.95);
+        box-shadow: 0 0 10px rgba(255, 0, 0, 0.8);
+    }
+</style>
+</head>
+<body>
+
+<button id="startBtn">点火</button>
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const startBtn = document.getElementById("startBtn");
+
+// 窗口自适应
+function resize(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+const GRAVITY = 0.1;
+const EASE = 0.035;
+
+let fireworks = [];
+let textParticles = [];
+let rockets = [];
+let subtitleOpacity = 0;
+let stage = 0;
+let mainExplosionTime = 0;
+let isIgnited = false;
+let allowSmallFireworks = false;
+
+// 时间
+const targetDate = new Date("2026-01-01T00:00:00+08:00");
+
+// 随机颜色
+function randomColor(){
+    return `hsl(${Math.random() * 360}, 100%, 65%)`;
+}
+
+// 获取文字粒子点
+function getTextPoints(text, y, fontSize, gap = 4){
+    const offCanvas = document.createElement("canvas");
+    const offCtx = offCanvas.getContext("2d");
+    offCanvas.width = canvas.width;
+    offCanvas.height = canvas.height;
+    offCtx.font = `bold ${fontSize}px Arial`; 
+    offCtx.fillStyle = "white";
+    offCtx.textAlign = "center";
+    offCtx.textBaseline = "middle";
+    offCtx.fillText(text, canvas.width / 2, y);
+    const data = offCtx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const points = [];
+    for(let py = 0; py < canvas.height; py += gap){
+        for(let px = 0; px < canvas.width; px += gap){
+            if(data[(py * canvas.width + px) * 4 + 3] > 128){
+                points.push({ x: px, y: py });
+            }
+        }
+    }
+    return points;
+}
+
+// 烟花粒子
+class Particle{
+    constructor(x, y, color, speedScale = 1){
+        this.x = x;
+        this.y = y;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = (Math.random() * 5 + 2) * speedScale;
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.life = 100 + Math.random() * 20;
+        this.maxLife = this.life;
+        this.color = color;
+        this.friction = 0.96;
+    }
+    update(){
+        this.vx *= this.friction;
+        this.vy *= this.friction;
+        this.vy += GRAVITY;
+        this.x += this.vx;
+        this.y += this.vy;
+        this.life--;
+    }
+    draw(){
+        ctx.globalAlpha = this.life / this.maxLife;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+    }
+}
+
+// 文字粒子
+class TextParticle{
+    constructor(tx, ty){
+        this.tx = tx;
+        this.ty = ty;
+        const side = Math.floor(Math.random() * 4);
+        if(side === 0){ this.x = Math.random() * canvas.width; this.y = -50; }
+        else if(side === 1){ this.x = Math.random() * canvas.width; this.y = canvas.height + 50; }
+        else if(side === 2){ this.x = -50; this.y = Math.random() * canvas.height; }
+        else{ this.x = canvas.width + 50; this.y = Math.random() * canvas.height; }
+        this.color = `hsl(${45 + Math.random() * 10}, 100%, ${60 + Math.random() * 20}%)`;
+    }
+    update(){
+        this.x += (this.tx - this.x) * EASE;
+        this.y += (this.ty - this.y) * EASE;
+    }
+    draw(){
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+// 烟花主类
+class Firework{
+    constructor(isMain){
+        this.isMain = isMain;
+        this.x = isMain ? canvas.width / 2 : Math.random() * canvas.width;
+        this.y = canvas.height;
+        this.vy = isMain ? -16 : -(7 + Math.random() * 5);
+        this.vx = isMain ? 0 : (Math.random() - 0.5) * 2;
+        this.explodeY = isMain ? canvas.height * 0.35 : Math.random() * canvas.height * 0.4 + 50;
+        this.color = isMain ? "#FF0000" : randomColor();
+        this.done = false;
+    }
+    update(){
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vy += GRAVITY * 0.6;
+        if(this.vy >= 0 || this.y <= this.explodeY){
+            this.done = true;
+            this.explode();
+        }
+    }
+    explode(){
+        if(this.isMain){
+            mainExplosionTime = Date.now();
+            for(let i = 0; i < 300; i++){
+                fireworks.push(new Particle(this.x, this.y, "#FF0000", 2.5));
+            }
+            // 文字粒子爆炸逻辑
+            setTimeout(() => {
+                let fontSize = Math.min(canvas.width / 10, 80);
+                if(canvas.height > canvas.width){ // 竖屏进一步缩小
+                    fontSize = Math.min(canvas.width / 8, 60);
+                }
+                let pts = getTextPoints("2026 新年快乐", canvas.height * 0.35, fontSize, 4);
+                pts.forEach(p => textParticles.push(new TextParticle(p.x, p.y)));
+                stage = 2;
+                setTimeout(() => { allowSmallFireworks = true; }, 2000); 
+            }, 2200); 
+        } else {
+            for(let i = 0; i < 50; i++){
+                fireworks.push(new Particle(this.x, this.y, this.color, 1));
+            }
+        }
+    }
+    draw(){
+        if(!this.done){
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+}
+
+// 祝福字幕
+function drawSubtitle(){
+    if(stage < 2 || !mainExplosionTime) return;
+    if(subtitleOpacity < 1) subtitleOpacity += 0.005;
+
+    ctx.save();
+    ctx.globalAlpha = subtitleOpacity;
+
+    // 主祝福文字
+    let size = Math.min(canvas.width / 22, 30);
+    ctx.font = `bold ${size}px "Microsoft YaHei", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#FFD700";
+    ctx.fillText("愿努力都有回响，愿选择不被辜负", canvas.width / 2, canvas.height * 0.35 + 110);
+    ctx.font = `bold ${Math.min(size * 0.9, 25)}px "Microsoft YaHei", sans-serif`;
+    ctx.fillText("——H", canvas.width * 0.7, canvas.height * 0.35 + 140);
+
+    ctx.restore();
+}
+
+// 点火按钮事件
+startBtn.addEventListener("click", () => {
+    startBtn.style.display = "none";
+    isIgnited = true;
+    rockets.push(new Firework(true));
+});
+
+// 动画主循环
+function animate(){
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const diff = targetDate - new Date();
+
+    // 倒计时显示
+    if(diff > 0){
+        const sec = Math.floor(diff / 1000) + 1;
+        ctx.font = "bold 80px Arial";
+        ctx.fillStyle = "#FFD700";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(sec, canvas.width / 2, canvas.height / 2);
+
+        if(Math.random() < 0.04) rockets.push(new Firework(false));
+    } else {
+        if(!isIgnited) startBtn.style.display = "block";
+        else if(allowSmallFireworks && Math.random() < 0.06)
+            rockets.push(new Firework(false));
+    }
+
+    rockets.forEach((r,i)=>{ r.update(); r.draw(); if(r.done) rockets.splice(i,1); });
+    fireworks.forEach((p,i)=>{ p.update(); p.draw(); if(p.life<=0) fireworks.splice(i,1); });
+    textParticles.forEach(p=>{ p.update(); p.draw(); });
+
+    drawSubtitle();
+    requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+</body>
+</html>
