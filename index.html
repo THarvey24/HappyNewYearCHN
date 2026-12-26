@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>2026新年快乐</title>
+<title>2027 Happy New Year</title>
 <style>
     html, body {
         margin: 0;
@@ -15,7 +15,7 @@
     canvas {
         display: block;
     }
-    /*点火按钮*/
+    /*Fire Buttom*/
     #startBtn {
         display: none;
         position: absolute;
@@ -41,7 +41,7 @@
 </head>
 <body>
 
-<button id="startBtn">点火</button>
+<button id="startBtn">Fire</button>
 <canvas id="canvas"></canvas>
 
 <script>
@@ -49,7 +49,7 @@ const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 const startBtn = document.getElementById("startBtn");
 
-// 窗口自适应
+// Window
 function resize(){
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
@@ -69,15 +69,15 @@ let mainExplosionTime = 0;
 let isIgnited = false;
 let allowSmallFireworks = false;
 
-// 时间
-const targetDate = new Date("2026-01-01T00:00:00+08:00");
+// Time
+const targetDate = new Date("2027-01-01T00:00:00+08:00");
 
-// 随机颜色
+// Random Color
 function randomColor(){
     return `hsl(${Math.random() * 360}, 100%, 65%)`;
 }
 
-// 获取文字粒子点
+// Textpoint
 function getTextPoints(text, y, fontSize, gap = 4){
     const offCanvas = document.createElement("canvas");
     const offCtx = offCanvas.getContext("2d");
@@ -100,7 +100,7 @@ function getTextPoints(text, y, fontSize, gap = 4){
     return points;
 }
 
-// 烟花粒子
+// Firework Particle
 class Particle{
     constructor(x, y, color, speedScale = 1){
         this.x = x;
@@ -132,7 +132,7 @@ class Particle{
     }
 }
 
-// 文字粒子
+// Text Particle
 class TextParticle{
     constructor(tx, ty){
         this.tx = tx;
@@ -156,7 +156,7 @@ class TextParticle{
     }
 }
 
-// 烟花主类
+// Main Firework
 class Firework{
     constructor(isMain){
         this.isMain = isMain;
@@ -183,13 +183,13 @@ class Firework{
             for(let i = 0; i < 300; i++){
                 fireworks.push(new Particle(this.x, this.y, "#FF0000", 2.5));
             }
-            // 文字粒子爆炸逻辑
+            // Text Firework
             setTimeout(() => {
                 let fontSize = Math.min(canvas.width / 10, 80);
-                if(canvas.height > canvas.width){ // 竖屏进一步缩小
+                if(canvas.height > canvas.width){ // vericle screen
                     fontSize = Math.min(canvas.width / 8, 60);
                 }
-                let pts = getTextPoints("2026 新年快乐", canvas.height * 0.35, fontSize, 4);
+                let pts = getTextPoints("2027 Happy New Year!", canvas.height * 0.35, fontSize, 4);
                 pts.forEach(p => textParticles.push(new TextParticle(p.x, p.y)));
                 stage = 2;
                 setTimeout(() => { allowSmallFireworks = true; }, 2000); 
@@ -210,7 +210,7 @@ class Firework{
     }
 }
 
-// 祝福字幕
+
 function drawSubtitle(){
     if(stage < 2 || !mainExplosionTime) return;
     if(subtitleOpacity < 1) subtitleOpacity += 0.005;
@@ -218,33 +218,32 @@ function drawSubtitle(){
     ctx.save();
     ctx.globalAlpha = subtitleOpacity;
 
-    // 主祝福文字
+    
     let size = Math.min(canvas.width / 22, 30);
     ctx.font = `bold ${size}px "Microsoft YaHei", sans-serif`;
     ctx.textAlign = "center";
     ctx.fillStyle = "#FFD700";
-    ctx.fillText("愿努力都有回响，愿选择不被辜负", canvas.width / 2, canvas.height * 0.35 + 110);
+    ctx.fillText("May all your wishes come true in the new year.", canvas.width / 2, canvas.height * 0.35 + 110);
     ctx.font = `bold ${Math.min(size * 0.9, 25)}px "Microsoft YaHei", sans-serif`;
-    ctx.fillText("——H", canvas.width * 0.7, canvas.height * 0.35 + 140);
+    ctx.fillText("——HH", canvas.width * 0.7, canvas.height * 0.35 + 140);
 
     ctx.restore();
 }
 
-// 点火按钮事件
 startBtn.addEventListener("click", () => {
     startBtn.style.display = "none";
     isIgnited = true;
     rockets.push(new Firework(true));
 });
 
-// 动画主循环
+// Loop
 function animate(){
     ctx.fillStyle = "rgba(0,0,0,0.18)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const diff = targetDate - new Date();
 
-    // 倒计时显示
+    // Countdown display
     if(diff > 0){
         const sec = Math.floor(diff / 1000) + 1;
         ctx.font = "bold 80px Arial";
